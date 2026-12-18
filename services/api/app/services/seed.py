@@ -8,8 +8,10 @@ from app.models.entities import (
     AuditEvent,
     Case,
     CaseMembership,
+    Contradiction,
     Conversation,
     EvidenceEvent,
+    EvidenceGap,
     EvidenceRecord,
     Hypothesis,
     Message,
@@ -267,6 +269,20 @@ def ensure_dev_seed_data(db: Session) -> None:
         case_id=case1.id,
         hypothesis_code="H4_INNOCENT_DOWNSTREAM_MERCHANT",
         subject_identifier="REF-0081",
+        title="Shared reference in two records",
+        proposed_explanation="A matching reference (REF-0081) appears in E-104 (Transaction log) and E-109 (Account metadata) and requires independent verification.",
+        supporting_observation_ids=[obs1.id, obs2.id],
+        conflicting_observation_ids=[],
+        source_evidence_ids=[ev1.id, ev2.id],
+        alternative_explanations=[
+            "The reference could be a reused identifier (e.g., common device or payment handle) not necessarily linked to the same actor.",
+            "Downstream merchant POS terminal receiving both legitimate and disputed UPI transfers.",
+        ],
+        unresolved_questions=[
+            "Confirm whether E-104 and E-109 share a physical device IMEI or only a merchant payment handle.",
+        ],
+        analysis_version=1,
+        review_status="PROPOSED",
         supporting_score=2,
         refuting_score=1,
         rationale="The reference could be a reused identifier (e.g., common device or payment handle) not necessarily linked to the same actor.",
@@ -274,6 +290,28 @@ def ensure_dev_seed_data(db: Session) -> None:
     )
     db.add(hyp1)
     db.flush()
+
+    db.add(
+        Contradiction(
+            case_id=case1.id,
+            earlier_observation_id=obs1.id,
+            later_observation_id=obs2.id,
+            source_evidence_ids=[ev1.id, ev2.id],
+            earlier_timestamp=now - timedelta(hours=2),
+            later_timestamp=now - timedelta(hours=1),
+            explanation="E-104 alleges fraudulent UPI transfer while E-109 shows regular retail POS settlement baseline on the same handle.",
+            disposition="PENDING",
+        )
+    )
+    db.add(
+        EvidenceGap(
+            case_id=case1.id,
+            gap_type="missing_corroboration",
+            reason="BSA Section 63 Part B human forensic expert signature is pending for E-104.",
+            evidence_ids=[ev1.id],
+            review_status="OPEN",
+        )
+    )
 
     rev1 = ReviewDecision(
         case_id=case1.id,

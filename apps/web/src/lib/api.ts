@@ -4,7 +4,7 @@ export function resolveApiBaseUrl(): string {
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
     if (host === "localhost" || host === "127.0.0.1") {
-      return "http://localhost:8000";
+      return `http://${host}:8000`;
     }
     return "";
   }
@@ -219,6 +219,48 @@ export interface CaseReplayResponse {
     alternative_explanations: string[];
   }>;
   review_decisions: ReviewDecisionItem[];
+}
+
+export interface HypothesisDetailItem {
+  id: string;
+  case_id: string;
+  hypothesis_code: string;
+  subject_identifier: string;
+  title: string;
+  proposed_explanation: string;
+  supporting_observation_ids: string[];
+  conflicting_observation_ids: string[];
+  source_evidence_ids: string[];
+  alternative_explanations: string[];
+  unresolved_questions: string[];
+  analysis_version: number;
+  review_status: string;
+  version: number;
+  review_decision_id?: string | null;
+  rationale: string;
+  created_at: string;
+}
+
+export interface ContradictionItem {
+  id: string;
+  case_id: string;
+  explanation: string;
+  disposition: string;
+  disposition_reason: string;
+  source_evidence_ids: string[];
+  version: number;
+  created_at: string;
+}
+
+export interface EvidenceGapItem {
+  id: string;
+  case_id: string;
+  gap_type: string;
+  reason: string;
+  evidence_ids: string[];
+  review_status: string;
+  version: number;
+  created_at: string;
 }
 
 export interface ConversationItem {

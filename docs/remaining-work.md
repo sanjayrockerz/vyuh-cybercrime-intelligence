@@ -1,7 +1,6 @@
-# Remaining Work (Post-Phase 4)
+# Remaining Work (Post-Phase 6)
 
-1. **PostgreSQL 17 Live Integration Run:** Run `pytest` with `TEST_DATABASE_URL` set to PostgreSQL 17 and `docker compose -f infra/docker-compose.yml up --build` on a host with Docker daemon running.
-2. **Production IdP (OIDC/MFA):** Replace development-only `X-Dev-User-Id` header before any production deployment.
-3. **Sovereign 8B LLM & BGE-M3 Integration:** Connect quantized sovereign model weights behind `ContextualProposal` once MeghRaj / 24 GB GPU enclave is provisioned.
-4. **Authorized Messaging Sandbox:** Configure authorized WhatsApp Cloud API & Telegram Bot API test credentials.
-5. **Browser Visual Audit:** Run Chrome DevTools inspection at `1440px`, `1280px`, `768px`, and `390px` with remote debugging enabled.
+1. **Browser Visual & Responsive Screenshot Audit:** Capture and inspect rendered screenshots at `1920x1080`, `1440x900`, `1280x800`, `1024x768`, `768x1024`, and `390x844` using Chrome DevTools or Playwright.
+2. **PostgreSQL 17 Live Integration Run:** Run `pytest` with `TEST_DATABASE_URL` set to PostgreSQL 17 and `docker compose -f infra/docker-compose.yml up --build`.
+3. **Production IdP (OIDC/MFA):** Replace development-only `X-Dev-User-Id` header before production deployment.
+4. **Authorized Messaging Sandbox:** Configure authorized WhatsApp Cloud API & Telegram Bot API credentials.

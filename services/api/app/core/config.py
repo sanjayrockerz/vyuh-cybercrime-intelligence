@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+pysqlite:///./vyuh_dev.db"
     redis_url: str = "redis://localhost:6379/0"
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     whatsapp_cloud_api_enabled: bool = False
     whatsapp_phone_number_id: str = ""

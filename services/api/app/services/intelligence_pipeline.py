@@ -12,7 +12,9 @@ from packages.contracts.analysis import AnalysisTaskType
 from app.models.entities import (
     AuditEvent,
     Case,
+    Contradiction,
     EvidenceEvent,
+    EvidenceGap,
     EvidenceRecord,
     Hypothesis,
     Observation,
@@ -88,6 +90,18 @@ def process_evidence_pipeline(
                 case_id=case_obj.id,
                 hypothesis_code="H4_INNOCENT_DOWNSTREAM_MERCHANT",
                 subject_identifier=val,
+                title=f"Shared identifier {val} across records",
+                proposed_explanation=(
+                    f"Identifier {val} appears in multiple records. "
+                    "Do not infer guilt or identity from a matching identifier alone."
+                ),
+                supporting_observation_ids=obs_ids,
+                conflicting_observation_ids=[],
+                source_evidence_ids=supporting_ids,
+                alternative_explanations=alt_explanations,
+                unresolved_questions=["Verify independent bank/telecom subscriber ownership."],
+                analysis_version=run.version,
+                review_status="PROPOSED",
                 supporting_score=1,
                 refuting_score=1,
                 rationale=(
@@ -176,23 +190,33 @@ def process_evidence_pipeline(
         reported_loss_inr=case_obj.reported_loss_inr,
     )
     for finding in contradiction.contradictions:
+        c_obs = Observation(
+            case_id=case_obj.id,
+            evidence_record_id=evidence.id,
+            observation_type="contradiction",
+            tier="tier_2_probabilistic",
+            observation_category="AI_INFERENCE",
+            summary_text=f"{finding.claim_a} vs {finding.claim_b}: {finding.explanation}",
+            confidence=0.75,
+            language_code=run.language_detected,
+            observed_at=evidence.observed_at,
+            extraction_run_id=run.id,
+            extraction_version=run.version,
+            extraction_method="contradiction_engine",
+            review_status="pending_review",
+            ambiguity_flag=True,
+            is_derived=True,
+        )
+        db.add(c_obs)
+        db.flush()
         db.add(
-            Observation(
+            Contradiction(
                 case_id=case_obj.id,
-                evidence_record_id=evidence.id,
-                observation_type="contradiction",
-                tier="tier_2_probabilistic",
-                observation_category="AI_INFERENCE",
-                summary_text=f"{finding.claim_a} vs {finding.claim_b}: {finding.explanation}",
-                confidence=0.75,
-                language_code=run.language_detected,
-                observed_at=evidence.observed_at,
-                extraction_run_id=run.id,
-                extraction_version=run.version,
-                extraction_method="contradiction_engine",
-                review_status="pending_review",
-                ambiguity_flag=True,
-                is_derived=True,
+                later_observation_id=c_obs.id,
+                source_evidence_ids=[r.id for r in ev_records],
+                later_timestamp=evidence.observed_at,
+                explanation=f"{finding.claim_a} vs {finding.claim_b}: {finding.explanation}",
+                disposition="PENDING",
             )
         )
 
@@ -224,6 +248,24 @@ def process_evidence_pipeline(
                 is_derived=True,
             )
         )
+        for g in gaps:
+            existing_gap = db.scalar(
+                select(EvidenceGap).where(
+                    EvidenceGap.case_id == case_obj.id,
+                    EvidenceGap.gap_type == g.statutory_basis,
+                    EvidenceGap.review_status == "OPEN",
+                )
+            )
+            if not existing_gap:
+                db.add(
+                    EvidenceGap(
+                        case_id=case_obj.id,
+                        gap_type=g.statutory_basis,
+                        reason=f"{g.requirement}: {g.notes}",
+                        evidence_ids=[evidence.id],
+                        review_status="OPEN",
+                    )
+                )
 
     db.add(
         AuditEvent(

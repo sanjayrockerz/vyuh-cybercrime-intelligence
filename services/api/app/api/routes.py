@@ -26,8 +26,10 @@ from app.models.entities import (
     AuditEvent,
     Case,
     CaseMembership,
+    Contradiction,
     Conversation,
     EvidenceEvent,
+    EvidenceGap,
     EvidenceRecord,
     ExtractionRun,
     Hypothesis,
@@ -48,16 +50,22 @@ from app.schemas.api import (
     CaseOut,
     CaseReplayOut,
     CaseReportOut,
+    ContradictionDisposeIn,
+    ContradictionOut,
     ConversationOut,
     EvidenceCorrectionIn,
     EvidenceCreateIn,
     EvidenceEventOut,
+    EvidenceGapOut,
+    EvidenceGapResolveIn,
     EvidenceRecordOut,
     ExtractRequestIn,
     ExtractionRunOut,
     GraphEdgeOut,
     GraphNodeOut,
     GraphResponseOut,
+    HypothesisDecideIn,
+    HypothesisDetailOut,
     MessageOut,
     ObservationOut,
     ObservationReviseIn,
@@ -76,6 +84,7 @@ from app.schemas.api import (
 from app.services.analysis_engine import run_bounded_analysis
 from app.services.intelligence_pipeline import process_evidence_pipeline
 from app.services.messaging_gateway import evaluate_outbound_dispatch
+from app.services.review_engine import decide_hypothesis, dispose_contradiction, resolve_evidence_gap
 from app.services.workflow_engine import enqueue_evidence_job, retry_failed_job
 
 router = APIRouter(prefix="/api/v1")
@@ -1223,3 +1232,129 @@ def replay_case_as_of(
         relationships=rel_list,
         review_decisions=reviews,
     )
+
+
+@router.get("/cases/{case_id}/hypotheses", response_model=list[HypothesisDetailOut])
+def list_case_hypotheses(
+    case_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    require_case_access(db, current_user, case_id)
+    rows = db.scalars(
+        select(Hypothesis).where(Hypothesis.case_id == case_id).order_by(Hypothesis.created_at.desc())
+    ).all()
+    return [HypothesisDetailOut(**{k: getattr(r, k) for k in HypothesisDetailOut.model_fields}) for r in rows]
+
+
+@router.get("/hypotheses/{hypothesis_id}", response_model=HypothesisDetailOut)
+def get_hypothesis_detail(
+    hypothesis_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    hyp = db.get(Hypothesis, hypothesis_id)
+    if not hyp:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hypothesis not found.")
+    require_case_access(db, current_user, hyp.case_id)
+    return HypothesisDetailOut(**{k: getattr(hyp, k) for k in HypothesisDetailOut.model_fields})
+
+
+@router.post("/hypotheses/{hypothesis_id}/decide", response_model=HypothesisDetailOut)
+def decide_hypothesis_endpoint(
+    hypothesis_id: str,
+    payload: HypothesisDecideIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    hyp = db.get(Hypothesis, hypothesis_id)
+    if not hyp:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hypothesis not found.")
+    require_case_access(db, current_user, hyp.case_id, allowed_case_roles={"lead_io", "investigator", "forensic_expert"})
+    updated_hyp, _dec = decide_hypothesis(
+        db=db,
+        hyp=hyp,
+        reviewer_id=current_user.id,
+        target_status=payload.target_status,
+        rationale=payload.rationale,
+        expected_version=payload.expected_version,
+        idempotency_key=payload.idempotency_key,
+        correction_notes=payload.correction_notes,
+    )
+    db.commit()
+    db.refresh(updated_hyp)
+    return HypothesisDetailOut(**{k: getattr(updated_hyp, k) for k in HypothesisDetailOut.model_fields})
+
+
+@router.get("/cases/{case_id}/contradictions", response_model=list[ContradictionOut])
+def list_case_contradictions(
+    case_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    require_case_access(db, current_user, case_id)
+    rows = db.scalars(
+        select(Contradiction).where(Contradiction.case_id == case_id).order_by(Contradiction.created_at.desc())
+    ).all()
+    return [ContradictionOut(**{k: getattr(r, k) for k in ContradictionOut.model_fields}) for r in rows]
+
+
+@router.post("/contradictions/{contradiction_id}/dispose", response_model=ContradictionOut)
+def dispose_contradiction_endpoint(
+    contradiction_id: str,
+    payload: ContradictionDisposeIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    c = db.get(Contradiction, contradiction_id)
+    if not c:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contradiction not found.")
+    require_case_access(db, current_user, c.case_id, allowed_case_roles={"lead_io", "investigator", "forensic_expert"})
+    updated = dispose_contradiction(
+        db=db,
+        contradiction=c,
+        reviewer_id=current_user.id,
+        disposition=payload.disposition,
+        reason=payload.reason,
+        expected_version=payload.expected_version,
+    )
+    db.commit()
+    db.refresh(updated)
+    return ContradictionOut(**{k: getattr(updated, k) for k in ContradictionOut.model_fields})
+
+
+@router.get("/cases/{case_id}/gaps", response_model=list[EvidenceGapOut])
+def list_case_gaps(
+    case_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    require_case_access(db, current_user, case_id)
+    rows = db.scalars(
+        select(EvidenceGap).where(EvidenceGap.case_id == case_id).order_by(EvidenceGap.created_at.desc())
+    ).all()
+    return [EvidenceGapOut(**{k: getattr(r, k) for k in EvidenceGapOut.model_fields}) for r in rows]
+
+
+@router.post("/gaps/{gap_id}/resolve", response_model=EvidenceGapOut)
+def resolve_gap_endpoint(
+    gap_id: str,
+    payload: EvidenceGapResolveIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    gap = db.get(EvidenceGap, gap_id)
+    if not gap:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evidence gap not found.")
+    require_case_access(db, current_user, gap.case_id, allowed_case_roles={"lead_io", "investigator", "forensic_expert"})
+    updated = resolve_evidence_gap(
+        db=db,
+        gap=gap,
+        reviewer_id=current_user.id,
+        new_status=payload.new_status,
+        notes=payload.notes,
+        expected_version=payload.expected_version,
+    )
+    db.commit()
+    db.refresh(updated)
+    return EvidenceGapOut(**{k: getattr(updated, k) for k in EvidenceGapOut.model_fields})
