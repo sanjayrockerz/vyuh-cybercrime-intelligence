@@ -1,0 +1,15 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+COPY services/worker/requirements.txt /app/services/worker/requirements.txt
+RUN pip install --no-cache-dir -r /app/services/worker/requirements.txt
+
+COPY packages/contracts /app/packages/contracts
+COPY services/api /app/services/api
+COPY services/worker /app/services/worker
+
+ENV PYTHONPATH=/app:/app/services/api:/app/services/worker
+WORKDIR /app/services/worker
+
+CMD ["python", "-m", "worker.main"]

@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: vyuh-postgres
+    environment:
+      POSTGRES_USER: vyuh
+      POSTGRES_PASSWORD: vyuh_dev_password
+      POSTGRES_DB: vyuh
+    ports:
+      - "5432:5432"
+    volumes:
+      - vyuh_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vyuh -d vyuh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: vyuh-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - vyuh_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    container_name: vyuh-api
+    env_file:
+      - ../.env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://vyuh:vyuh_dev_password@postgres:5432/vyuh
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.worker
+    container_name: vyuh-worker
+    env_file:
+      - ../.env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://vyuh:vyuh_dev_password@postgres:5432/vyuh
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    container_name: vyuh-web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_VYUH_ENV: development
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  vyuh_pgdata:
+  vyuh_redisdata:
