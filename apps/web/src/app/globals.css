@@ -6,7 +6,7 @@ html,
 body {
   background-color: #F3F6F9;
   color: #14283F;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .vyuh-dot-grid {
