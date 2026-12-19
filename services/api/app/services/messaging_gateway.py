@@ -104,15 +104,33 @@ def evaluate_outbound_dispatch(
                 checked_at=now,
             )
 
-    # Even if flags are toggled on in Phase 1, no live external HTTP call is made without explicit Phase 2 transport.
+    # Live transport through the connector registry (only when enabled + credentials present).
+    from app.connectors import get_connector
+
+    connector = get_connector(req.provider)
+    if connector is not None and connector.is_configured(settings):
+        res = connector.send(settings, to=req.recipient_external_id, text=req.body_text,
+                             template_name=req.template_name)
+        if res.ok:
+            return OutboundDispatchResult(
+                provider=req.provider, idempotency_key=req.idempotency_key, status=DeliveryStatus.SENT,
+                provider_message_id=res.provider_message_id, live_transport_executed=True, checked_at=now,
+            )
+        return OutboundDispatchResult(
+            provider=req.provider, idempotency_key=req.idempotency_key, status=DeliveryStatus.FAILED,
+            live_transport_executed=True, checked_at=now,
+            error=MessagingErrorDetail(code=res.error_code or "SEND_FAILED", message=res.error_message or "",
+                                       retryable=res.retryable, policy_blocked=False),
+        )
+
     return OutboundDispatchResult(
         provider=req.provider,
         idempotency_key=req.idempotency_key,
         status=DeliveryStatus.DISABLED_STUB,
         live_transport_executed=False,
         error=MessagingErrorDetail(
-            code="PHASE1_NO_LIVE_TRANSPORT",
-            message="Phase 1 contract validated; live external transport is not enabled.",
+            code="INTEGRATION_DISABLED",
+            message="Connector not configured or restricted; see /integrations/status.",
             retryable=False,
             policy_blocked=False,
         ),

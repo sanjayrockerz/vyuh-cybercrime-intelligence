@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import React, { useMemo, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -20,11 +19,9 @@ import {
   Folder,
   Link2,
   Maximize2,
-  Minus,
-  Plus,
-  Scan,
   Search,
   Share2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { GraphNodeData, GraphResponse } from "@/lib/api";
 
@@ -127,18 +124,20 @@ const NODE_TYPES = {
 function GraphInner({
   graph,
   onSelectNode,
-  heightClass = "h-[400px]",
+  heightClass = "h-[340px]",
 }: {
   graph: GraphResponse;
   onSelectNode?: (node: GraphNodeData) => void;
   heightClass?: string;
 }) {
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const { fitView, zoomIn } = useReactFlow();
+  const [filterType, setFilterType] = useState<string>("all");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   const { nodes, edges } = useMemo(() => {
     const filteredNodes = graph.nodes.filter((n) => {
+      if (filterType !== "all" && n.node_type !== filterType) return false;
       if (
         searchQuery.trim() &&
         !`${n.code} ${n.description}`.toLowerCase().includes(searchQuery.toLowerCase())
@@ -158,7 +157,7 @@ function GraphInner({
       flowNodes.push({
         id: n.id,
         type: "caseNode",
-        position: { x: 24, y: 24 + idx * 108 },
+        position: { x: 24, y: 20 + idx * 105 },
         data: { nodeData: n },
       });
     });
@@ -167,7 +166,7 @@ function GraphInner({
       flowNodes.push({
         id: n.id,
         type: "evidenceNode",
-        position: { x: 270, y: 52 + idx * 124 },
+        position: { x: 280, y: 55 + idx * 125 },
         data: { nodeData: n },
       });
     });
@@ -176,7 +175,7 @@ function GraphInner({
       flowNodes.push({
         id: n.id,
         type: "sharedRefNode",
-        position: { x: 510, y: 110 + idx * 120 },
+        position: { x: 530, y: 115 + idx * 120 },
         data: { nodeData: n },
       });
     });
@@ -196,21 +195,14 @@ function GraphInner({
       }));
 
     return { nodes: flowNodes, edges: flowEdges };
-  }, [graph, searchQuery]);
-
-  useEffect(() => {
-    const id = setTimeout(() => {
-      fitView({ padding: 0.18, duration: 200 });
-    }, 60);
-    return () => clearTimeout(id);
-  }, [nodes.length, edges.length, fitView]);
+  }, [graph, filterType, searchQuery]);
 
   return (
-    <div className="rounded-xl border border-vyuh-border bg-white shadow-sm overflow-hidden min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vyuh-border px-4 py-3">
+    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <Share2 className="h-4 w-4 text-vyuh-teal" />
-          <h2 className="text-[15px] font-bold text-vyuh-text">
+          <h2 className="text-[15px] font-bold text-vyuh-navy">
             Evidence relationship graph
           </h2>
         </div>
@@ -222,62 +214,63 @@ function GraphInner({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter node..."
-              className="w-28 rounded-md border border-vyuh-border px-2 py-1 text-xs focus:border-vyuh-teal focus:outline-none"
+              className="w-32 rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-vyuh-teal focus:outline-none"
             />
           )}
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
-            title="Search nodes"
-            className="rounded-md border border-vyuh-border bg-white p-1.5 text-vyuh-muted hover:bg-slate-50 hover:text-vyuh-text"
+            title="Search / filter nodes"
+            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-vyuh-navy"
           >
             <Search className="h-3.5 w-3.5" />
           </button>
-          <Link
-            href="/graph"
-            title="Open full intelligence graph"
-            className="rounded-md border border-vyuh-border bg-white p-1.5 text-vyuh-muted hover:bg-slate-50 hover:text-vyuh-text"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </Link>
-          <div className="inline-flex items-center rounded-md border border-vyuh-border bg-white overflow-hidden">
-            <button
-              type="button"
-              onClick={() => zoomIn({ duration: 180 })}
-              title="Zoom in"
-              className="p-1.5 text-vyuh-muted hover:bg-slate-50 hover:text-vyuh-text border-r border-vyuh-border"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => zoomOut({ duration: 180 })}
-              title="Zoom out"
-              className="p-1.5 text-vyuh-muted hover:bg-slate-50 hover:text-vyuh-text"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-          </div>
           <button
             type="button"
-            onClick={() => fitView({ padding: 0.18, duration: 250 })}
+            onClick={() => {
+              zoomIn({ duration: 200 });
+              setTimeout(() => fitView({ padding: 0.16, duration: 250 }), 220);
+            }}
             title="Fit graph to view"
-            className="rounded-md border border-vyuh-border bg-white p-1.5 text-vyuh-muted hover:bg-slate-50 hover:text-vyuh-text"
+            className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-vyuh-navy"
           >
-            <Scan className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setFilterType((prev) =>
+                prev === "all"
+                  ? "case"
+                  : prev === "case"
+                  ? "evidence"
+                  : prev === "evidence"
+                  ? "shared_ref"
+                  : "all"
+              )
+            }
+            title={`Filter: ${filterType}`}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium ${
+              filterType !== "all"
+                ? "border-vyuh-teal bg-vyuh-tealPale text-vyuh-teal"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            {filterType !== "all" && (
+              <span className="capitalize">{filterType.replace("_", " ")}</span>
+            )}
           </button>
         </div>
       </div>
 
-      <div className={`${heightClass} w-full vyuh-dot-grid min-w-0`}>
+      <div className={`${heightClass} w-full vyuh-dot-grid`}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
           fitView
-          minZoom={0.4}
-          maxZoom={1.5}
-          fitViewOptions={{ padding: 0.18 }}
+          fitViewOptions={{ padding: 0.14 }}
           proOptions={{ hideAttribution: true }}
           onNodeClick={(_evt, node) => {
             if (onSelectNode && node.data?.nodeData) {

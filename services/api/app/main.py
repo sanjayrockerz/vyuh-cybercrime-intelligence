@@ -62,6 +62,16 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=503, detail=f"Database not ready: {exc}")
 
     app.include_router(api_router)
+    from app.api.webhooks import router as webhook_router
+    app.include_router(webhook_router)
+    from app.api.engagements import router as engagement_router
+    app.include_router(engagement_router)
+    from app.api.engagements import conv_router
+    app.include_router(conv_router)
+    from app.api.profiles import router as profile_router
+    app.include_router(profile_router)
+    from app.api.exports import router as export_router
+    app.include_router(export_router)
     return app
 
 

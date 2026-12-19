@@ -1,4 +1,4 @@
-# VYUH — Cybercrime Evidence Intelligence Prototype (Phases 1–6)
+# VYUH — Cybercrime Evidence Intelligence Prototype (Phases 1–4)
 
 **Purpose:** TN Police Hackathon cybercrime evidence intelligence prototype.  
 **Status:** Non-production prototype using synthetic case data and consenting test identities only. External messaging APIs remain **disabled by default** until authorized test credentials are configured.
@@ -6,7 +6,7 @@
 ## Running Tests
 
 ```powershell
-.\services\api\.venv\Scripts\pytest.exe tests/test_vyuh_phase1.py tests/test_vyuh_phase2.py tests/test_vyuh_phase3_4.py tests/test_vyuh_phase5.py -v
+.\services\api\.venv\Scripts\pytest.exe tests/test_vyuh_phase1.py tests/test_vyuh_phase2.py tests/test_vyuh_phase3_4.py -v
 ```
 
 ## Reproducible Startup Commands
@@ -22,7 +22,7 @@
    cd services/worker
    ..\api\.venv\Scripts\python.exe -m worker.main
    ```
-3. **Start Next.js Command Centre:**
+3. **Start Next.js Frontend:**
    ```powershell
    cd apps/web
    npm install
