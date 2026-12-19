@@ -12,6 +12,10 @@ from pydantic import BaseModel, Field, field_validator
 class MessagingProvider(str, Enum):
     WHATSAPP_CLOUD = "whatsapp_cloud"
     TELEGRAM_BOT = "telegram_bot"
+    FACEBOOK_MESSENGER = "facebook_messenger"
+    INSTAGRAM_DM = "instagram_dm"
+    X_DM = "x_dm"
+    ECOMMERCE_WEB = "ecommerce_web"
 
 
 class DeliveryStatus(str, Enum):

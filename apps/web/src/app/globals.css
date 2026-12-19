@@ -4,9 +4,9 @@
 
 html,
 body {
-  background-color: #F3F6F9;
-  color: #14283F;
-  overflow-x: clip;
+  background-color: #F6F8FA;
+  color: #102438;
+  overflow-x: hidden;
 }
 
 .vyuh-dot-grid {

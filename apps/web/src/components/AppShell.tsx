@@ -10,9 +10,10 @@ import {
   Folder,
   Home,
   Layers,
+  Link2,
+  Bot,
   Menu,
   MessageSquare,
-  Plug,
   Share2,
   User as UserIcon,
   X,
@@ -24,80 +25,62 @@ import {
   setSelectedDevUserId,
 } from "@/lib/api";
 
-const NAV_GROUPS = [
-  {
-    group: "COMMAND",
-    items: [
-      { href: "/overview", label: "Overview", icon: Home },
-      { href: "/cases", label: "Cases", icon: Folder },
-      { href: "/conversations", label: "Conversations", icon: MessageSquare },
-    ],
-  },
-  {
-    group: "EVIDENCE",
-    items: [
-      { href: "/evidence", label: "Evidence vault", icon: Layers },
-      { href: "/graph", label: "Intelligence graph", icon: Share2 },
-      { href: "/review", label: "Review queue", icon: ClipboardCheck },
-    ],
-  },
-  {
-    group: "WORKSPACE",
-    items: [
-      { href: "/reports", label: "Reports", icon: BarChart2 },
-      { href: "/integrations", label: "Integrations", icon: Plug },
-    ],
-  },
+const NAV_ITEMS = [
+  { href: "/overview", label: "Overview", icon: Home },
+  { href: "/cases", label: "Cases", icon: Folder },
+  { href: "/conversations", label: "Conversations", icon: MessageSquare },
+  { href: "/evidence", label: "Evidence", icon: Layers },
+  { href: "/graph", label: "Intelligence graph", icon: Share2 },
+  { href: "/review", label: "Review queue", icon: ClipboardCheck },
+  { href: "/reports", label: "Reports", icon: BarChart2 },
+  { href: "/honeypot", label: "AI Honeypot", icon: Bot },
+  { href: "/integrations", label: "Integrations", icon: Link2 },
 ];
 
-const PAGE_TITLES: Record<string, { crumb: string; title: string; subtitle: string }> = {
+const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/overview": {
-    crumb: "Command / Overview",
     title: "Investigation overview",
     subtitle: "Evidence and review activity",
   },
   "/cases": {
-    crumb: "Command / Cases",
     title: "Case registry",
     subtitle: "Persistent cybercrime cases and jurisdiction assignments",
   },
+  "/honeypot": {
+    title: "AI honeypot engagements",
+    subtitle: "Approve, monitor and control AI-managed conversations on authorized accounts",
+  },
   "/conversations": {
-    crumb: "Command / Conversations",
     title: "Opt-in conversations",
     subtitle: "Complainant and victim messaging threads",
   },
   "/evidence": {
-    crumb: "Evidence / Evidence vault",
     title: "Evidence vault",
-    subtitle: "Immutable T0-hashed records separated from derived analysis",
+    subtitle: "Immutable T0-hashed records separated from derived leads",
   },
   "/graph": {
-    crumb: "Evidence / Intelligence graph",
     title: "Intelligence graph",
     subtitle: "Interactive bitemporal entity and evidence relationship explorer",
   },
   "/review": {
-    crumb: "Evidence / Review queue",
     title: "Review queue",
     subtitle: "Mandatory officer and forensic expert verification",
   },
   "/reports": {
-    crumb: "Workspace / Reports",
     title: "Evidentiary reports",
     subtitle: "BSA 2023 Section 63 & BNSS 2023 Section 193(3) dossier export",
   },
   "/integrations": {
-    crumb: "Workspace / Integrations",
-    title: "Messaging & operations",
-    subtitle: "Official API contract status, worker health, and policy guardrails",
+    title: "Messaging integrations",
+    subtitle: "Official API contract status and policy guardrails",
   },
 };
 
 function VyuhShieldLogo() {
   return (
     <svg
-      width="32"
-      height="32"
+      width="34"
+      height="34"
       viewBox="0 0 36 36"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -106,7 +89,7 @@ function VyuhShieldLogo() {
     >
       <path
         d="M18 2.5L5 7.8V16.8C5 25.1 10.55 32.1 18 34C25.45 32.1 31 25.1 31 16.8V7.8L18 2.5Z"
-        fill="#0B1B2B"
+        fill="#13314B"
         stroke="#4CD1CA"
         strokeWidth="1.75"
       />
@@ -120,6 +103,12 @@ function VyuhShieldLogo() {
       <circle cx="11.5" cy="12.2" r="1.9" fill="#4CD1CA" />
       <circle cx="24.5" cy="12.2" r="1.9" fill="#4CD1CA" />
       <circle cx="18" cy="24.5" r="2" fill="#4CD1CA" />
+      <path
+        d="M15 16.5H21"
+        stroke="#4CD1CA"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -153,84 +142,68 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const headerInfo =
     pathname.startsWith("/cases/") && pathname !== "/cases"
       ? {
-          crumb: "Command / Cases / Dossier",
-          title: "Case workspace",
-          subtitle: "Immutable evidence, bounded analysis, and temporal history",
+          title: "Case dossier",
+          subtitle: "Immutable evidence, bounded analysis, and custody timeline",
         }
       : PAGE_TITLES[matchedRoute];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-vyuh-navy text-white">
-      <div className="px-5 pt-5 pb-4 border-b border-white/10 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <VyuhShieldLogo />
-            <div>
-              <span className="text-[20px] font-bold tracking-wider text-white block leading-none">
+    <div className="flex h-full flex-col justify-between bg-vyuh-navy text-white">
+      <div>
+        <div className="px-5 pt-5 pb-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <VyuhShieldLogo />
+              <span className="text-[22px] font-bold tracking-wider text-white">
                 VYUH
               </span>
-              <span className="text-[10.5px] font-medium text-[#7AD6D2] tracking-wide">
-                Cyber Intelligence
-              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded p-1 text-slate-300 hover:bg-vyuh-navyHover lg:hidden"
+              aria-label="Close navigation"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="rounded p-1 text-slate-300 hover:bg-vyuh-navyHover lg:hidden"
-            aria-label="Close navigation"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <p className="mt-3 text-[13px] font-semibold text-white leading-snug">
+            Tamil Nadu Police
+          </p>
+          <p className="mt-0.5 text-[11.5px] leading-snug text-slate-300">
+            Cybercrime
+            <br />
+            Evidence Intelligence
+            <br />
+            Workspace
+          </p>
         </div>
-        <p className="mt-3 text-[12px] font-semibold text-white">
-          Tamil Nadu Police
-        </p>
-        <p className="text-[11px] text-slate-300 leading-snug">
-          Cybercrime
-          <br />
-          Evidence Intelligence
-          <br />
-          Command Centre
-        </p>
+
+        <nav className="mt-2 px-3 space-y-1" aria-label="Primary navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active =
+              pathname === item.href || pathname.startsWith(item.href + "/");
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+                  active
+                    ? "bg-vyuh-teal text-white shadow-sm"
+                    : "text-slate-200 hover:bg-vyuh-navyHover hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0 stroke-[1.75]" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
-      <nav
-        className="flex-1 overflow-y-auto px-3 py-3 space-y-4"
-        aria-label="Primary navigation"
-      >
-        {NAV_GROUPS.map((grp) => (
-          <div key={grp.group}>
-            <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-              {grp.group}
-            </p>
-            <div className="space-y-0.5">
-              {grp.items.map((item) => {
-                const Icon = item.icon;
-                const active =
-                  pathname === item.href || pathname.startsWith(item.href + "/");
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
-                      active
-                        ? "bg-vyuh-teal text-white shadow-sm"
-                        : "text-slate-200 hover:bg-vyuh-navyHover hover:text-white"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0 stroke-[1.75]" />
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      <div className="m-3 rounded-lg border border-white/10 bg-vyuh-deepNavy p-3 shrink-0">
+      <div className="m-3 rounded-lg border border-white/10 bg-[#0B1B2B] p-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-vyuh-teal text-xs font-semibold text-white">
             {currentIdentity.shortLabel.slice(0, 2).toUpperCase()}
@@ -239,11 +212,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="truncate text-xs font-semibold text-white">
               {currentIdentity.shortLabel}
             </p>
-            <p className="truncate text-[10.5px] text-slate-300">
+            <p className="truncate text-[11px] text-slate-300">
               {currentIdentity.unit}
-            </p>
-            <p className="truncate text-[10px] text-[#7AD6D2]">
-              Role: {currentIdentity.shortLabel}
             </p>
           </div>
         </div>
@@ -252,20 +222,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-vyuh-bg text-vyuh-text">
+    <div className="min-h-screen flex bg-vyuh-bg text-vyuh-navy">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block lg:w-[236px] lg:shrink-0 bg-vyuh-navy">
-        <div className="fixed inset-y-0 left-0 w-[236px] z-30">{sidebarContent}</div>
+      <aside className="hidden lg:block lg:w-[236px] lg:shrink-0">
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {/* Mobile / Tablet Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-black/40"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 w-[236px] max-w-[82vw] h-full">
+          <div className="relative z-10 w-[236px] max-w-[80vw] h-full">
             {sidebarContent}
           </div>
         </div>
@@ -273,48 +243,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Utility Bar */}
-        <div className="px-4 sm:px-7 py-2.5 border-b border-vyuh-border bg-vyuh-surface flex items-center justify-between gap-3">
+        <header className="px-4 sm:px-7 pt-5 pb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg border border-vyuh-border bg-white p-1.5 text-vyuh-text shadow-sm hover:bg-slate-50 lg:hidden"
+              className="rounded-lg border border-slate-200 bg-white p-2 text-vyuh-navy shadow-sm hover:bg-slate-50 lg:hidden"
               aria-label="Open navigation"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-5 w-5" />
             </button>
-            <p className="text-[12px] font-medium text-vyuh-muted truncate">
-              {headerInfo.crumb}
-            </p>
+            <div className="min-w-0">
+              <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-vyuh-navy leading-tight truncate">
+                {headerInfo.title}
+              </h1>
+              <p className="text-[13px] text-slate-500 mt-0.5 truncate">
+                {headerInfo.subtitle}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#72B8B5] bg-[#ECF8F7] px-3 py-1 text-xs font-medium text-[#0B5A5D]">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#72B8B5] bg-[#ECF8F7] px-3 py-1 text-xs font-medium text-[#0B5A5D]">
               <Layers className="h-3.5 w-3.5 text-vyuh-teal" />
               <span>
                 {demoFallback ? "Synthetic workspace (Demo API)" : "Synthetic workspace"}
               </span>
             </span>
 
-            <div className="relative border-l border-vyuh-border pl-2.5">
+            <div className="relative border-l border-slate-200 pl-3">
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-vyuh-text hover:bg-slate-50 transition"
+                className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-vyuh-navy hover:bg-white transition"
                 aria-expanded={profileMenuOpen}
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-vyuh-teal text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-vyuh-teal text-white">
                   <UserIcon className="h-3.5 w-3.5" />
                 </span>
                 <span className="hidden sm:inline">{currentIdentity.shortLabel}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-vyuh-muted" />
+                <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
               </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-lg border border-vyuh-border bg-white p-1.5 shadow-lg z-40">
-                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-vyuh-muted">
-                    Authorized Test Identity
+                <div className="absolute right-0 mt-2 w-64 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg z-40">
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Dev Test Identity (Isolated)
                   </p>
                   {DEV_IDENTITIES.map((ident) => (
                     <button
@@ -324,7 +298,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       className={`w-full text-left rounded-md px-2.5 py-1.5 text-xs transition ${
                         ident.id === devUserId
                           ? "bg-vyuh-tealPale font-semibold text-vyuh-teal"
-                          : "text-vyuh-text hover:bg-slate-50"
+                          : "text-vyuh-navy hover:bg-slate-50"
                       }`}
                     >
                       {ident.label}
@@ -334,21 +308,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
           </div>
-        </div>
-
-        {/* Page Title Row */}
-        <header className="px-4 sm:px-7 pt-4 pb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-[22px] sm:text-[24px] font-bold tracking-tight text-vyuh-text leading-tight truncate">
-              {headerInfo.title}
-            </h1>
-            <p className="text-[12.5px] text-vyuh-muted mt-0.5 truncate">
-              {headerInfo.subtitle}
-            </p>
-          </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-7 pb-8 max-w-[1440px] w-full min-w-0">
+        <main className="flex-1 px-4 sm:px-7 pb-8 max-w-[1440px] w-full">
           {children}
         </main>
       </div>

@@ -14,16 +14,26 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+pysqlite:///./vyuh_dev.db"
     redis_url: str = "redis://localhost:6379/0"
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = "http://localhost:3000"
 
     whatsapp_cloud_api_enabled: bool = False
     whatsapp_phone_number_id: str = ""
     whatsapp_access_token: str = ""
     whatsapp_webhook_verify_token: str = ""
+    whatsapp_app_secret: str = ""
 
     telegram_bot_api_enabled: bool = False
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
+    telegram_api_base: str = "https://api.telegram.org"   # override only for local fake-server testing
+
+    # External LLM is OFF by default: case text leaves the system only when explicitly enabled.
+    agent_llm_enabled: bool = False
+    anthropic_api_key: str = ""
+    agent_llm_model: str = "claude-sonnet-5-5"
+    agent_max_reply_chars: int = 500
+
+    pdf_font_path: str = ""   # TTF with Tamil glyphs (e.g. Noto Sans Tamil) for PDF reports
 
     evidence_hash_algorithm: str = "sha256"
 

@@ -240,23 +240,6 @@ class Hypothesis(Base):
     refuting_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending_review")
-    title: Mapped[str] = mapped_column(String(256), nullable=False, default="")
-    proposed_explanation: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    supporting_observation_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    conflicting_observation_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    source_evidence_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    alternative_explanations: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    unresolved_questions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    analysis_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    review_status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="PROPOSED"
-    )  # PROPOSED | UNDER_REVIEW | NEEDS_INFORMATION | ACCEPTED | REJECTED | SUPERSEDED
-    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    review_decision_id: Mapped[str | None] = mapped_column(
-        String(36),
-        ForeignKey("review_decisions.id", name="fk_hypotheses_review_decision_id", ondelete="SET NULL"),
-        nullable=True,
-    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
@@ -272,59 +255,8 @@ class ReviewDecision(Base):
     decision: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")  # pending | approved | rejected | needs_more_evidence
     reviewer_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     rationale: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    correction_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
-
-
-class Contradiction(Base):
-    """Persisted inconsistency between supplied records with reviewer disposition."""
-
-    __tablename__ = "contradictions"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False, index=True)
-    earlier_observation_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("observations.id", name="fk_contradictions_earlier_obs", ondelete="SET NULL"), nullable=True
-    )
-    later_observation_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("observations.id", name="fk_contradictions_later_obs", ondelete="SET NULL"), nullable=True
-    )
-    source_evidence_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    earlier_timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    later_timestamp: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    explanation: Mapped[str] = mapped_column(Text, nullable=False)
-    disposition: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="PENDING"
-    )  # PENDING | CONFIRMED | EXPLAINED | CLARIFICATION_REQUESTED | REJECTED
-    disposition_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    reviewer_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", name="fk_contradictions_reviewer", ondelete="SET NULL"), nullable=True
-    )
-    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
-
-
-class EvidenceGap(Base):
-    """Transparent evidence completeness gap with resolution history."""
-
-    __tablename__ = "evidence_gaps"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
-    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False, index=True)
-    gap_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    reason: Mapped[str] = mapped_column(Text, nullable=False)
-    evidence_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    review_status: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="OPEN"
-    )  # OPEN | IN_REVIEW | RESOLVED | WAIVED
-    resolution_history: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
-    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AuditEvent(Base):
@@ -467,3 +399,40 @@ class RelationshipRevision(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
     reviewer_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class Engagement(Base):
+    """Investigator-approved AI engagement on one conversation. Anything outside scope needs fresh approval."""
+    __tablename__ = "engagements"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False)
+    conversation_id: Mapped[str] = mapped_column(String(36), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, unique=True)
+    objective: Mapped[str] = mapped_column(Text, nullable=False)
+    persona: Mapped[str] = mapped_column(Text, nullable=False, default="An interested, cautious ordinary customer.")
+    allowed_topics: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    max_autonomous_replies: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    replies_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # pending_approval | active | paused | manual | escalated | completed | stopped
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending_approval")
+    status_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    approved_by_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    takeover_by_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class EvidenceExport(Base):
+    """Manifest of every exported file: who, when, and the SHA-256 of the exact bytes delivered."""
+    __tablename__ = "evidence_exports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False)
+    export_format: Mapped[str] = mapped_column(String(16), nullable=False)  # pdf | xlsx | csv_zip | json
+    filename: Mapped[str] = mapped_column(String(256), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    exported_by_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    exported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
