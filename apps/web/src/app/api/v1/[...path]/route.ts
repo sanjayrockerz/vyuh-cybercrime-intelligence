@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getDemoGraph,
+  getDemoIntegrationsStatus,
   getDemoOperations,
   getDemoOverview,
   getDemoState,
@@ -46,6 +47,14 @@ export async function GET(
   if (route === "/graph") return NextResponse.json(getDemoGraph());
   if (route === "/activity") return NextResponse.json(state.activity);
   if (route === "/operations") return NextResponse.json(getDemoOperations());
+  if (route === "/integrations/status") return NextResponse.json(getDemoIntegrationsStatus());
+  if (route === "/engagements") {
+    const cid = req.nextUrl.searchParams.get("case_id");
+    const list = cid
+      ? state.engagements.filter((e) => e.case_id === cid)
+      : state.engagements;
+    return NextResponse.json(list);
+  }
   if (route === "/cases") return NextResponse.json(state.cases);
   if (route === "/evidence") return NextResponse.json(state.evidence);
   if (route === "/conversations") return NextResponse.json(state.conversations);
@@ -96,6 +105,24 @@ export async function GET(
     return NextResponse.json(
       state.messages.filter((m) => m.conversation_id === path[1])
     );
+  }
+  if (path[0] === "conversations" && path[2] === "profile") {
+    return NextResponse.json({
+      possible_fraud_types: [
+        { category: "investment_fraud", supporting_messages: 1 },
+      ],
+      financial_identifiers: {
+        vpa: [{ value: "mule.test@okaxis" }],
+        ifsc: [{ value: "HDFC0001234" }],
+      },
+      contact_identifiers: {
+        phone: [{ value: "+919876543210" }],
+      },
+      verification_status: "unverified_ai_lead",
+      cross_platform_matches: [
+        { level: "possible_link", other_account: "REF-0081", review: "pending" },
+      ],
+    });
   }
 
   return NextResponse.json({ detail: "Not found" }, { status: 404 });
@@ -218,6 +245,97 @@ export async function POST(
           notes: "Pending human forensic expert sign-off (never automated).",
         },
       ],
+    });
+  }
+
+  // POST /conversations
+  if (path.length === 1 && path[0] === "conversations") {
+    const newConv = {
+      id: `conv-${Date.now()}`,
+      case_id: String(body.case_id || state.cases[0]?.id || "case-vy-1042"),
+      provider: String(body.provider || "telegram_bot"),
+      external_thread_id: String(body.external_thread_id || "demo-thread"),
+      participant_label: String(body.participant_label || "Consenting Test Account"),
+      consent_opt_in: Boolean(body.consent_opt_in),
+      csw_expires_at: null,
+      status: "active",
+      created_at: new Date().toISOString(),
+    };
+    state.conversations.unshift(newConv);
+    return NextResponse.json(newConv, { status: 201 });
+  }
+
+  // POST /engagements
+  if (path.length === 1 && path[0] === "engagements") {
+    const newEng = {
+      id: `eng-${Date.now()}`,
+      case_id: String(body.case_id || state.cases[0]?.id || "case-vy-1042"),
+      conversation_id: String(body.conversation_id || ""),
+      status: "pending_approval",
+      status_reason: "Awaiting investigator approval.",
+      replies_sent: 0,
+      max_autonomous_replies: 5,
+      objective: String(body.objective || "Identify payment and contact details"),
+    };
+    state.engagements.unshift(newEng);
+    return NextResponse.json(newEng, { status: 201 });
+  }
+
+  // POST /engagements/:id/:verb
+  if (path[0] === "engagements" && path.length === 3) {
+    const eng = state.engagements.find((e) => e.id === path[1]);
+    if (!eng) return NextResponse.json({ detail: "Engagement not found." }, { status: 404 });
+    const verb = path[2];
+    if (verb === "approve" || verb === "resume" || verb === "release") {
+      eng.status = "active";
+      eng.status_reason = `Transitioned via ${verb}`;
+    } else if (verb === "pause") {
+      eng.status = "paused";
+      eng.status_reason = "Paused by investigator";
+    } else if (verb === "takeover") {
+      eng.status = "manual";
+      eng.status_reason = "Manual investigator control";
+    } else if (verb === "stop") {
+      eng.status = "stopped";
+      eng.status_reason = String(body.reason || "Stopped by investigator");
+    } else if (verb === "manual-message") {
+      state.messages.push({
+        id: `msg-${Date.now()}`,
+        conversation_id: eng.conversation_id,
+        provider: "telegram_bot",
+        provider_message_id: `manual.${Date.now()}`,
+        direction: "outbound",
+        sender_external_id: "investigator",
+        body_text: String(body.body_text || ""),
+        delivery_status: "disabled_stub",
+        occurred_at: new Date().toISOString(),
+      });
+    }
+    return NextResponse.json(eng);
+  }
+
+  // POST /cases/:id/exports/:fmt
+  if (path[0] === "cases" && path[2] === "exports" && path[3]) {
+    const c = state.cases.find((x) => x.id === path[1]);
+    if (!c) return NextResponse.json({ detail: "Case not found." }, { status: 404 });
+    const payload = JSON.stringify(
+      {
+        case: c,
+        evidence: state.evidence.filter((e) => e.case_id === c.id),
+        exported_at: new Date().toISOString(),
+        note: "Synthetic Demo API export",
+      },
+      null,
+      2
+    );
+    return new NextResponse(payload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Disposition": `attachment; filename="${c.case_number}_export.${path[3]}"`,
+        "x-content-sha256": "demo-sha256-synthetic",
+        "x-export-time": new Date().toISOString(),
+      },
     });
   }
 

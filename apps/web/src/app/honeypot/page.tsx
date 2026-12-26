@@ -38,8 +38,12 @@ export default function HoneypotPage() {
   const guard = async (fn: () => Promise<unknown>) => { try { setError(""); await fn(); } catch (e) { setError((e as Error).message); } };
 
   const loadAll = useCallback(async () => {
-    const [c, s] = await Promise.all([apiFetch<Case[]>("/api/v1/cases"), apiFetch<Connector[]>("/api/v1/integrations/status")]);
-    setCases(c); setConns(s); if (!caseId && c[0]) setCaseId(c[0].id); setLoading(false);
+    try {
+      const [c, s] = await Promise.all([apiFetch<Case[]>("/api/v1/cases"), apiFetch<Connector[]>("/api/v1/integrations/status")]);
+      setCases(c); setConns(s); if (!caseId && c[0]) setCaseId(c[0].id);
+    } finally {
+      setLoading(false);
+    }
   }, [caseId]);
   const loadCase = useCallback(async () => {
     if (!caseId) return;

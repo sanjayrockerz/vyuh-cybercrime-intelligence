@@ -16,6 +16,17 @@ import {
   ReviewDecisionItem,
 } from "./api";
 
+interface DemoEngagement {
+  id: string;
+  case_id: string;
+  conversation_id: string;
+  status: string;
+  status_reason?: string;
+  replies_sent: number;
+  max_autonomous_replies: number;
+  objective: string;
+}
+
 interface DemoState {
   cases: CaseItem[];
   evidence: EvidenceRecordItem[];
@@ -24,6 +35,7 @@ interface DemoState {
   messages: MessageItem[];
   reviews: ReviewDecisionItem[];
   activity: ActivityLogItem[];
+  engagements: DemoEngagement[];
 }
 
 function createInitialState(): DemoState {
@@ -247,6 +259,29 @@ function createInitialState(): DemoState {
     },
   ];
 
+  const engagements: DemoEngagement[] = [
+    {
+      id: "eng-1",
+      case_id: "case-vy-1042",
+      conversation_id: "conv-1",
+      status: "pending_approval",
+      status_reason: "Awaiting investigator approval before any AI reply.",
+      replies_sent: 0,
+      max_autonomous_replies: 5,
+      objective: "Identify payment and contact details",
+    },
+    {
+      id: "eng-2",
+      case_id: "case-vy-1043",
+      conversation_id: "conv-2",
+      status: "paused",
+      status_reason: "Paused by Cyber Cell supervisor.",
+      replies_sent: 1,
+      max_autonomous_replies: 5,
+      objective: "Collect impersonated officer handle & UPI destination",
+    },
+  ];
+
   return {
     cases,
     evidence,
@@ -255,6 +290,7 @@ function createInitialState(): DemoState {
     messages,
     reviews,
     activity,
+    engagements,
   };
 }
 
@@ -371,4 +407,33 @@ export function getDemoOperations(): OperationsStatus {
     ],
     failed_jobs: [],
   };
+}
+
+export function getDemoIntegrationsStatus() {
+  return [
+    {
+      provider: "telegram_bot",
+      display_name: "Telegram Bot API",
+      state: "disabled",
+      detail: "Disabled until authorized BotFather test token is configured.",
+      live_verified: false,
+      missing_requirements: ["TELEGRAM_BOT_TOKEN"],
+    },
+    {
+      provider: "whatsapp_cloud",
+      display_name: "WhatsApp Cloud API",
+      state: "disabled",
+      detail: "Disabled until Meta Business portfolio & approved templates are configured.",
+      live_verified: false,
+      missing_requirements: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"],
+    },
+    {
+      provider: "social_restricted",
+      display_name: "Instagram / Social DM",
+      state: "restricted",
+      detail: "Inbound-only cyber patrolling; outbound bot initiation prohibited.",
+      live_verified: false,
+      missing_requirements: ["Official API authorization"],
+    },
+  ];
 }
